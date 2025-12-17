@@ -41,34 +41,39 @@ class FinanceDataInitializerIntegrationTest {
 
     @Test
     void applicationRunner_shouldLoadAllDataOnStartup() {
-        // Mock the WebClient chain for Latest Rates
+        // Create separate mocks for each step of the fluent API chain for each fetcher
         WebClient.RequestHeadersUriSpec latestUriSpec = mock(WebClient.RequestHeadersUriSpec.class);
         WebClient.RequestHeadersSpec latestHeadersSpec = mock(WebClient.RequestHeadersSpec.class);
         WebClient.ResponseSpec latestResponseSpec = mock(WebClient.ResponseSpec.class);
 
-        when(webClient.get()).thenReturn(latestUriSpec);
+        WebClient.RequestHeadersUriSpec historicalUriSpec = mock(WebClient.RequestHeadersUriSpec.class);
+        WebClient.RequestHeadersSpec historicalHeadersSpec = mock(WebClient.RequestHeadersSpec.class);
+        WebClient.ResponseSpec historicalResponseSpec = mock(WebClient.ResponseSpec.class);
+
+        WebClient.RequestHeadersUriSpec currenciesUriSpec = mock(WebClient.RequestHeadersUriSpec.class);
+        WebClient.RequestHeadersSpec currenciesHeadersSpec = mock(WebClient.RequestHeadersSpec.class);
+        WebClient.ResponseSpec currenciesResponseSpec = mock(WebClient.ResponseSpec.class);
+
+        // Configure webClient.get() to return these *distinct* mocks in sequence
+        // This is the crucial change: each call to webClient.get() gets its own mock object
+        when(webClient.get())
+                .thenReturn(latestUriSpec)      // First call to webClient.get()
+                .thenReturn(historicalUriSpec)  // Second call to webClient.get()
+                .thenReturn(currenciesUriSpec); // Third call to webClient.get()
+
+        // Stub the fluent chain for Latest Rates
         when(latestUriSpec.uri(eq("/latest?base=IDR"))).thenReturn(latestHeadersSpec);
         when(latestHeadersSpec.retrieve()).thenReturn(latestResponseSpec);
         when(latestResponseSpec.onStatus(any(), any())).thenReturn(latestResponseSpec);
         when(latestResponseSpec.bodyToMono(any(Class.class))).thenReturn(Mono.just(createLatestRatesResponse()));
 
-        // Mock the WebClient chain for Historical Rates
-        WebClient.RequestHeadersUriSpec historicalUriSpec = mock(WebClient.RequestHeadersUriSpec.class);
-        WebClient.RequestHeadersSpec historicalHeadersSpec = mock(WebClient.RequestHeadersSpec.class);
-        WebClient.ResponseSpec historicalResponseSpec = mock(WebClient.ResponseSpec.class);
-
-        when(webClient.get()).thenReturn(historicalUriSpec); // This will overwrite the previous webClient.get() stubbing
+        // Stub the fluent chain for Historical Rates
         when(historicalUriSpec.uri(eq("/2024-01-01..2024-01-05?from=IDR&to=USD"))).thenReturn(historicalHeadersSpec);
         when(historicalHeadersSpec.retrieve()).thenReturn(historicalResponseSpec);
         when(historicalResponseSpec.onStatus(any(), any())).thenReturn(historicalResponseSpec);
         when(historicalResponseSpec.bodyToMono(any(Class.class))).thenReturn(Mono.just(createHistoricalRatesResponse()));
 
-        // Mock the WebClient chain for Supported Currencies
-        WebClient.RequestHeadersUriSpec currenciesUriSpec = mock(WebClient.RequestHeadersUriSpec.class);
-        WebClient.RequestHeadersSpec currenciesHeadersSpec = mock(WebClient.RequestHeadersSpec.class);
-        WebClient.ResponseSpec currenciesResponseSpec = mock(WebClient.ResponseSpec.class);
-
-        when(webClient.get()).thenReturn(currenciesUriSpec); // This will overwrite the previous webClient.get() stubbing
+        // Stub the fluent chain for Supported Currencies
         when(currenciesUriSpec.uri(eq("/currencies"))).thenReturn(currenciesHeadersSpec);
         when(currenciesHeadersSpec.retrieve()).thenReturn(currenciesResponseSpec);
         when(currenciesResponseSpec.onStatus(any(), any())).thenReturn(currenciesResponseSpec);

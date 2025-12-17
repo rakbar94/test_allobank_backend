@@ -2,6 +2,7 @@ package com.test.allobank.backend.finance.strategy;
 
 import com.test.allobank.backend.finance.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.annotation.Order; // Import Order
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -11,6 +12,7 @@ import java.util.Collections;
 import java.util.logging.Logger; // Using java.util.logging for simplicity
 
 @Component
+@Order(3) // Set order to 3
 public class SupportedCurrenciesFetcher implements IDRDataFetcher {
 
     private static final Logger LOGGER = Logger.getLogger(SupportedCurrenciesFetcher.class.getName());
@@ -30,7 +32,7 @@ public class SupportedCurrenciesFetcher implements IDRDataFetcher {
     @Override
     public Object fetchData() {
         try {
-            return webClient.get()
+            Object fetchedData = webClient.get()
                     .uri("/currencies")
                     .retrieve()
                     .onStatus(status -> status.is4xxClientError() || status.is5xxServerError(), clientResponse ->
@@ -44,6 +46,7 @@ public class SupportedCurrenciesFetcher implements IDRDataFetcher {
                             )))
                     .bodyToMono(Object.class)
                     .block();
+            return fetchedData != null ? fetchedData : Collections.emptyMap();
         } catch (WebClientResponseException e) {
             LOGGER.severe("WebClient error fetching supported currencies: " + e.getMessage());
             return Collections.emptyMap(); // Return empty map on error

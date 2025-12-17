@@ -2,6 +2,7 @@ package com.test.allobank.backend.finance.strategy;
 
 import com.test.allobank.backend.finance.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.annotation.Order; // Import Order
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.logging.Logger; // Using java.util.logging for simplicity
 
 @Component
+@Order(1) // Set order to 1
 public class LatestIDRRatesFetcher implements IDRDataFetcher {
 
     private static final Logger LOGGER = Logger.getLogger(LatestIDRRatesFetcher.class.getName());
@@ -31,9 +33,9 @@ public class LatestIDRRatesFetcher implements IDRDataFetcher {
 
     @Override
     public Object fetchData() {
-        Map<String, Object> latestRates = new HashMap<>();
+        Map<String, Object> latestRates = Collections.emptyMap(); // Initialize to empty map
         try {
-            latestRates = webClient.get()
+            Map<String, Object> fetchedRates = webClient.get()
                     .uri("/latest?base=IDR")
                     .retrieve()
                     .onStatus(status -> status.is4xxClientError() || status.is5xxServerError(), clientResponse ->
@@ -48,15 +50,22 @@ public class LatestIDRRatesFetcher implements IDRDataFetcher {
                     .bodyToMono(Map.class)
                     .block();
 
-            if (latestRates != null && latestRates.containsKey("rates")) {
-                Map<String, Double> rates = (Map<String, Double>) latestRates.get("rates");
-                if (rates != null && rates.containsKey("USD")) {
-                    double rateUsd = rates.get("USD");
-                    double spreadFactor = calculateSpreadFactor("rizki"); // Replace with your GitHub username
-                    double usdBuySpreadIdr = (1 / rateUsd) * (1 + spreadFactor);
-                    latestRates.put("USD_BuySpread_IDR", usdBuySpreadIdr);
+            // Ensure fetchedRates is not null before processing
+            if (fetchedRates != null) {
+                latestRates = new HashMap<>(fetchedRates); // Create a mutable copy
+                if (latestRates.containsKey("rates")) {
+                    Map<String, Double> rates = (Map<String, Double>) latestRates.get("rates");
+                    if (rates != null && rates.containsKey("USD")) {
+                        double rateUsd = rates.get("USD");
+                        double spreadFactor = calculateSpreadFactor("rizki"); // Replace with your GitHub username
+                        double usdBuySpreadIdr = (1 / rateUsd) * (1 + spreadFactor);
+                        latestRates.put("USD_BuySpread_IDR", usdBuySpreadIdr);
+                    }
                 }
+            } else {
+                LOGGER.warning("Fetched rates were null for /latest?base=IDR");
             }
+
         } catch (WebClientResponseException e) {
             LOGGER.severe("WebClient error fetching latest IDR rates: " + e.getMessage());
             return Collections.emptyMap(); // Return empty map on error
@@ -65,7 +74,7 @@ public class LatestIDRRatesFetcher implements IDRDataFetcher {
             return Collections.emptyMap(); // Return empty map on other errors
         }
 
-        return latestRates != null ? latestRates : Collections.emptyMap();
+        return latestRates;
     }
 
     private double calculateSpreadFactor(String githubUsername) {
